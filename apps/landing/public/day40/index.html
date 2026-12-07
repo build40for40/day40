@@ -90,11 +90,37 @@
       footer { margin-top: 36px; color: var(--soft); font-size: 0.85rem; }
       footer a { color: inherit; }
       .empty { padding: 24px 0; color: var(--soft); }
+      .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+      .head button { flex: none; margin-top: 4px; }
+      dialog {
+        width: min(32rem, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 20px; border: 1px solid var(--line);
+        border-radius: 16px; background: var(--paper); color: var(--ink);
+      }
+      dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+      dialog h2 { font-size: 1.2rem; letter-spacing: -0.01em; text-transform: none; color: var(--ink); margin: 0; }
+      dialog .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+      dialog .x { padding: 6px 12px; }
+      dialog label.f { display: block; margin: 14px 0 6px; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+      .copyrow { display: flex; gap: 8px; }
+      .copyrow input, dialog textarea {
+        flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--cell);
+        color: inherit; font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      dialog textarea { width: 100%; height: 7.5em; resize: vertical; }
+      .socials { display: flex; flex-wrap: wrap; gap: 8px; }
+      .socials .btn { padding: 8px 12px; font-size: 0.95rem; }
+      .opt { display: flex; gap: 8px; align-items: center; margin: 8px 0; font-size: 0.95rem; }
+      .copied { min-height: 1.4em; margin: 10px 0 0; color: var(--good); font-weight: 600; }
+      html.embed body { padding: 12px 4px 16px; }
+      html.embed footer { margin-top: 20px; }
     </style>
   </head>
   <body>
     <main>
-      <h1 id="title">Crossword</h1>
+      <div class="head">
+        <h1 id="title">Crossword</h1>
+        <button id="share" hidden>Share</button>
+      </div>
       <p class="sub" id="sub">Loading today's puzzle…</p>
       <div id="game" hidden>
         <div class="bar" id="bar" aria-live="polite"></div>
@@ -114,6 +140,22 @@
       <p id="pastWrap" hidden><label>Earlier puzzles: <select id="past"></select></label></p>
       <footer id="foot"></footer>
     </main>
+    <dialog id="sheet" aria-labelledby="sheetTitle">
+      <div class="top">
+        <h2 id="sheetTitle">Share this crossword</h2>
+        <button class="x" id="sheetClose" aria-label="Close">✕</button>
+      </div>
+      <div class="socials" id="socials">
+        <button class="primary" id="native" hidden>Share…</button>
+      </div>
+      <label class="f" for="link">Link</label>
+      <div class="copyrow"><input id="link" readonly><button id="copyLink">Copy</button></div>
+      <label class="f" for="embed">Embed on your site</label>
+      <textarea id="embed" readonly></textarea>
+      <label class="opt"><input type="checkbox" id="latest"> Always show the newest puzzle</label>
+      <button id="copyEmbed">Copy embed code</button>
+      <p class="copied" id="copied" role="status"></p>
+    </dialog>
     <script>
       const API = '/day40/api';
       const $ = (s) => document.querySelector(s);
@@ -124,11 +166,67 @@
       const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
       const k = (r, c) => r + ',' + c;
 
+      const params = new URLSearchParams(location.search);
+      const embedded = params.has('embed');
+      if (embedded) document.documentElement.classList.add('embed');
+
       async function load(id) {
-        const res = await fetch(id ? API + '/puzzle/' + encodeURIComponent(id) : API + '/puzzle');
-        if (!res.ok) { $('#sub').textContent = ''; $('#empty').hidden = false; $('#game').hidden = true; return; }
+        let res = await fetch(id ? API + '/puzzle/' + encodeURIComponent(id) : API + '/puzzle');
+        // A shared link to a puzzle that has since gone falls back to the newest one.
+        if (!res.ok && id) res = await fetch(API + '/puzzle');
+        if (!res.ok) { $('#sub').textContent = ''; $('#empty').hidden = false; $('#game').hidden = true; $('#share').hidden = true; return; }
         puzzle = await res.json();
         build();
+        $('#share').hidden = false;
+        if ($('#past').options.length) $('#past').value = puzzle.id;
+      }
+
+      // Sharing. Links point at one puzzle (?p=id), so a friend gets the one you played, not whatever is newest by then.
+      const base = location.origin + '/day40/';
+      const puzzleUrl = () => base + '?p=' + encodeURIComponent(puzzle.id);
+      const shareText = () => 'I did the ' + puzzle.title + ' crossword (' + puzzle.topic + '). Your turn.';
+      function embedCode() {
+        const src = $('#latest').checked ? base + '?embed' : puzzleUrl() + '&embed';
+        const title = $('#latest').checked ? puzzle.topic + ' crossword' : puzzle.title + ' crossword';
+        const attr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        return '<iframe src="' + attr(src) + '" title="' + attr(title) + '" style="width:100%;height:1400px;border:0;border-radius:12px" loading="lazy" allow="clipboard-write" data-crossword></iframe>\n'
+          + '<script>addEventListener("message",function(e){if(e.origin!=="' + location.origin + '"||!e.data||e.data.type!=="crossword:height")return;'
+          + 'document.querySelectorAll("iframe[data-crossword]").forEach(function(f){if(f.contentWindow===e.source)f.style.height=e.data.height+"px"})});<\/script>';
+      }
+      function fillSheet() {
+        $('#link').value = puzzleUrl();
+        $('#embed').value = embedCode();
+        $('#copied').textContent = '';
+        const url = encodeURIComponent(puzzleUrl()), text = encodeURIComponent(shareText());
+        const links = [
+          ['X', 'https://x.com/intent/post?text=' + text + '&url=' + url],
+          ['Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + url],
+          ['WhatsApp', 'https://wa.me/?text=' + text + '%20' + url],
+          ['Reddit', 'https://www.reddit.com/submit?url=' + url + '&title=' + encodeURIComponent(puzzle.title + ' crossword')],
+          ['Email', 'mailto:?subject=' + encodeURIComponent(puzzle.title + ' crossword') + '&body=' + text + '%0A%0A' + url],
+        ];
+        const box = $('#socials');
+        box.querySelectorAll('a').forEach((a) => a.remove());
+        links.forEach(([name, href]) => { const a = el('a', 'btn', name); a.href = href; a.target = '_blank'; a.rel = 'noopener'; box.append(a); });
+        $('#native').hidden = !navigator.share;
+      }
+      async function copy(text, done) {
+        try { await navigator.clipboard.writeText(text); }
+        catch { const t = el('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+        $('#copied').textContent = done;
+      }
+      $('#share').addEventListener('click', () => { fillSheet(); $('#sheet').showModal(); });
+      $('#sheetClose').addEventListener('click', () => $('#sheet').close());
+      $('#sheet').addEventListener('click', (e) => { if (e.target === $('#sheet')) $('#sheet').close(); });
+      $('#latest').addEventListener('change', () => { $('#embed').value = embedCode(); $('#copied').textContent = ''; });
+      $('#copyLink').addEventListener('click', () => copy(puzzleUrl(), 'Link copied.'));
+      $('#copyEmbed').addEventListener('click', () => copy(embedCode(), 'Embed code copied. Paste it into an HTML block.'));
+      $('#native').addEventListener('click', () => navigator.share({ title: puzzle.title + ' crossword', text: shareText(), url: puzzleUrl() }).catch(() => {}));
+
+      // Inside an iframe, tell the host page how tall we are so it can drop the inner scrollbar.
+      if (embedded && window.parent !== window) {
+        const report = () => window.parent.postMessage({ type: 'crossword:height', height: Math.ceil(document.documentElement.scrollHeight) }, '*');
+        new ResizeObserver(report).observe(document.body);
       }
 
       function build() {
@@ -293,14 +391,19 @@
       });
 
       (async () => {
-        await load();
+        await load(params.get('p'));
         try {
           const res = await fetch(API + '/puzzles');
           const list = res.ok ? await res.json() : [];
           if (list.length > 1) {
             const sel = $('#past');
             list.forEach((p) => { const o = el('option', '', p.title); o.value = p.id; sel.append(o); });
-            sel.addEventListener('change', () => load(sel.value));
+            if (puzzle) sel.value = puzzle.id;
+            sel.addEventListener('change', async () => {
+              await load(sel.value);
+              params.set('p', sel.value);
+              history.replaceState(null, '', '?' + params.toString().replace(/embed=(&|$)/, 'embed$1'));
+            });
             $('#pastWrap').hidden = false;
           }
         } catch {}
