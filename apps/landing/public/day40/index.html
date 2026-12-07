@@ -65,6 +65,8 @@
       }
       .pill svg { width: 18px; height: 18px; }
       .pill:hover { border-color: var(--soft); }
+      #share { min-height: 44px; padding: 0 18px; border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; }
+      #share:hover { filter: brightness(1.06); }
       .meta { display: flex; align-items: center; gap: 12px; margin: 14px 0 16px; flex-wrap: wrap; }
       .count { font-size: 0.9rem; color: var(--soft); white-space: nowrap; }
       .progress { flex: 1; min-width: 80px; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
@@ -190,6 +192,10 @@
       html.embed body { padding: 12px 4px 16px; }
       html.embed .cluebar { position: static; }
       html.embed footer { margin-top: 20px; }
+      /* Embedded, the iframe is as tall as the whole page, so centring or docking the sheet would put it far from
+         the reader. Instead it opens just under whichever button was tapped. */
+      html.embed dialog { inset: var(--sheet-top, 12px) 0 auto 0; margin: 0 auto; max-width: min(30rem, calc(100% - 16px)); max-height: none; border-radius: 22px; padding-bottom: 22px; }
+      html.embed .grab { display: none; }
     </style>
   </head>
   <body>
@@ -514,7 +520,15 @@
         button.textContent = 'Copied ✓'; button.classList.add('done');
         setTimeout(() => { button.textContent = 'Copy'; button.classList.remove('done'); }, 1800);
       }
-      const openSheet = () => { fillSheet(); $('#sheet').showModal(); };
+      const openSheet = (e) => {
+        fillSheet();
+        const sheet = $('#sheet');
+        sheet.showModal();
+        if (embedded) {
+          const below = e.currentTarget.getBoundingClientRect().bottom + 8;
+          sheet.style.setProperty('--sheet-top', Math.max(8, Math.min(below, innerHeight - sheet.offsetHeight - 8)) + 'px');
+        }
+      };
       $('#share').addEventListener('click', openSheet);
       $('#brag').addEventListener('click', openSheet);
       $('#sheetClose').addEventListener('click', () => $('#sheet').close());
