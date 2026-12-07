@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Crossword admin</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: #fbf7ef; --ink: #1c1a17; --soft: #6b645a; --line: #e4dccd; --pop: #c8421c; --on-pop: #fff;
+        --cell: #fff; --block: #1c1a17; --good: #2c7a3f; --bad: #b3261e; --warn: #fbf0c9;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #171512; --ink: #f4eee2; --soft: #a59c8e; --line: #332f28; --pop: #ff7a52; --on-pop: #1c1a17;
+          --cell: #221f1a; --block: #0c0b09; --good: #6fcf86; --bad: #ff8a80; --warn: #3a3416;
+        }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 20px 16px 64px; background: var(--paper); color: var(--ink); font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { max-width: 60rem; margin: 0 auto; }
+      h1 { margin: 0 0 4px; font-size: 1.8rem; letter-spacing: -0.02em; }
+      h2 { margin: 28px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+      .sub { margin: 0 0 16px; color: var(--soft); }
+      input, button, select { font: inherit; color: inherit; }
+      input[type=text] { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--cell); }
+      button { padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--cell); font-weight: 600; cursor: pointer; }
+      button.primary { background: var(--pop); border-color: var(--pop); color: var(--on-pop); }
+      button.danger { color: var(--bad); }
+      button:disabled { opacity: 0.5; cursor: wait; }
+      :is(button, input, a):focus-visible { outline: 3px solid var(--pop); outline-offset: 2px; }
+      .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+      .grow { flex: 1 1 14rem; }
+      .notice { margin: 12px 0; padding: 10px 12px; border-radius: 10px; background: var(--warn); }
+      .error { background: transparent; border: 1px solid var(--bad); color: var(--bad); }
+      .card { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--cell); }
+      .list { display: grid; gap: 8px; }
+      .item { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--cell); }
+      .tag { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.75rem; color: var(--soft); }
+      .tag.live { color: var(--good); border-color: var(--good); }
+      .word { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+      @media (min-width: 640px) { .word { grid-template-columns: 11rem 1fr auto; align-items: start; } }
+      .word.out { background: var(--warn); }
+      .ev { grid-column: 1 / -1; color: var(--soft); font-size: 0.85rem; }
+      .grid { display: grid; width: max-content; gap: 2px; padding: 2px; background: var(--block); border-radius: 6px; max-width: 100%; }
+      .sq { position: relative; width: 26px; height: 26px; background: var(--block); }
+      .sq.live { background: var(--cell); }
+      .sq span { display: block; padding-top: 6px; text-align: center; font: 700 13px/1 ui-sans-serif, system-ui; }
+      .sq i { position: absolute; top: 1px; left: 2px; font: normal 8px/1 ui-sans-serif; color: var(--soft); }
+      .scroll { overflow-x: auto; padding-bottom: 6px; }
+      a { color: inherit; }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Crossword admin</h1>
+      <p class="sub" id="who">Checking you're signed in…</p>
+      <div id="alert"></div>
+      <div id="list-view">
+        <h2>New puzzle</h2>
+        <form class="row" id="gen">
+          <input type="text" id="topic" class="grow" placeholder="A topic, like Stargate SG-1" maxlength="100" required aria-label="Topic">
+          <button class="primary" id="genBtn">Write a draft</button>
+        </form>
+        <p class="sub" id="genNote">Takes about a minute. It reads Wikipedia, writes about 30 clues, then fact checks them.</p>
+        <h2>Puzzles</h2>
+        <div class="list" id="puzzles"></div>
+      </div>
+      <div id="edit-view" class="hidden"></div>
+    </main>
+    <script>
+      const API = '/day40/api/admin';
+      const $ = (s) => document.querySelector(s);
+      const h = (tag, attrs = {}, ...kids) => {
+        const e = document.createElement(tag);
+        for (const [key, val] of Object.entries(attrs)) {
+          if (key === 'class') e.className = val; else if (key.startsWith('on')) e.addEventListener(key.slice(2), val); else if (val !== false && val !== undefined) e.setAttribute(key, val === true ? '' : val);
+        }
+        for (const kid of kids.flat()) if (kid !== null && kid !== undefined) e.append(kid.nodeType ? kid : document.createTextNode(kid));
+        return e;
+      };
+      let p = null; // the puzzle being edited
+      let dirty = false;
+
+      const say = (msg, isError) => { $('#alert').replaceChildren(msg ? h('div', { class: 'notice' + (isError ? ' error' : ''), role: 'alert' }, msg) : ''); };
+
+      async function api(path, method = 'GET', data) {
+        const res = await fetch(API + path, { method, headers: data ? { 'content-type': 'application/json' } : {}, body: data ? JSON.stringify(data) : undefined });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || 'Something went wrong (' + res.status + ').');
+        return body;
+      }
+
+      async function showList() {
+        p = null; dirty = false;
+        $('#edit-view').classList.add('hidden'); $('#list-view').classList.remove('hidden');
+        const rows = await api('/puzzles');
+        const box = $('#puzzles'); box.replaceChildren();
+        if (!rows.length) box.append(h('p', { class: 'sub' }, 'Nothing yet. Write your first draft above.'));
+        rows.forEach((r) => box.append(h('div', { class: 'item' },
+          h('div', {}, h('strong', {}, r.title), ' ', h('span', { class: 'tag' + (r.status === 'published' ? ' live' : '') }, r.status), h('div', { class: 'sub' }, r.topic)),
+          h('button', { onclick: () => openPuzzle(r.id) }, 'Edit'))));
+      }
+
+      async function openPuzzle(id) {
+        say('');
+        p = await api('/puzzles/' + id); dirty = false;
+        $('#list-view').classList.add('hidden'); $('#edit-view').classList.remove('hidden');
+        render();
+      }
+
+      function previewGrid(l) {
+        const g = h('div', { class: 'grid' }); g.style.gridTemplateColumns = 'repeat(' + l.width + ', 26px)';
+        const at = new Map(); const num = new Map();
+        l.placements.forEach((w) => {
+          num.set(w.row + ',' + w.col, w.number);
+          for (let i = 0; i < w.answer.length; i++) at.set((w.dir === 'across' ? w.row : w.row + i) + ',' + (w.dir === 'across' ? w.col + i : w.col), w.answer[i]);
+        });
+        for (let r = 0; r < l.height; r++) for (let c = 0; c < l.width; c++) {
+          const k = r + ',' + c; const sq = h('div', { class: 'sq' + (at.has(k) ? ' live' : '') });
+          if (at.has(k)) sq.append(h('span', {}, at.get(k)));
+          if (num.has(k)) sq.append(h('i', {}, num.get(k)));
+          g.append(sq);
+        }
+        return h('div', { class: 'scroll' }, g);
+      }
+
+      function wordRow(w, index, out) {
+        const answer = h('input', { type: 'text', value: w.answer, 'aria-label': 'Answer', maxlength: 20, oninput: (e) => { w.answer = e.target.value.toUpperCase(); dirty = true; } });
+        const clue = h('input', { type: 'text', value: w.clue, 'aria-label': 'Clue', maxlength: 200, oninput: (e) => { w.clue = e.target.value; dirty = true; } });
+        return h('div', { class: 'word' + (out ? ' out' : '') },
+          answer, clue,
+          h('button', { class: 'danger', onclick: () => { p.words.splice(index, 1); dirty = true; render(); } }, 'Remove'),
+          w.evidence ? h('div', { class: 'ev' }, 'Source: “' + w.evidence + '”') : null,
+          out ? h('div', { class: 'ev' }, 'Did not fit the grid. Reshuffle, or remove another word to make room.') : null);
+      }
+
+      function render() {
+        const v = $('#edit-view'); v.replaceChildren();
+        const unplaced = new Set((p.layout.unplaced || []).map((w) => w.answer));
+        const norm = (s) => s.toUpperCase().replace(/[^A-Z]/g, '');
+        const title = h('input', { type: 'text', value: p.title, 'aria-label': 'Title', maxlength: 120, oninput: (e) => { p.title = e.target.value; dirty = true; } });
+        const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { say(e.message, true); } finally { btn.disabled = false; } };
+        const save = async () => { p = Object.assign(p, await api('/puzzles/' + p.id, 'PUT', { title: p.title, words: p.words, spare: p.spare, seed: p.seed })); dirty = false; render(); };
+
+        const saveBtn = h('button', { class: 'primary' }, 'Save and redraw');
+        saveBtn.addEventListener('click', () => busy(saveBtn, async () => { await save(); say('Saved.'); }));
+        const shuffleBtn = h('button', {}, 'Reshuffle grid');
+        shuffleBtn.addEventListener('click', () => busy(shuffleBtn, async () => { p.seed += 1; await save(); }));
+        const pubBtn = h('button', { class: p.status === 'published' ? '' : 'primary' }, p.status === 'published' ? 'Unpublish' : 'Publish');
+        pubBtn.addEventListener('click', () => busy(pubBtn, async () => {
+          if (p.status !== 'published') {
+            if (!confirm('Publish this crossword to members?')) return;
+            await save();
+          }
+          p = await api('/puzzles/' + p.id + '/' + (p.status === 'published' ? 'unpublish' : 'publish'), 'POST'); dirty = false; render();
+          say(p.status === 'published' ? 'Published. Members can play it now.' : 'Unpublished. It is a draft again.');
+        }));
+        const delBtn = h('button', { class: 'danger' }, 'Delete');
+        delBtn.addEventListener('click', () => busy(delBtn, async () => { if (!confirm('Delete this puzzle for good?')) return; await api('/puzzles/' + p.id, 'DELETE'); say('Deleted.'); await showList(); }));
+        const back = h('button', {}, 'Back');
+        back.addEventListener('click', async () => { if (dirty && !confirm('You have unsaved changes. Leave anyway?')) return; say(''); await showList(); });
+
+        v.append(
+          h('div', { class: 'row' }, back, h('span', { class: 'tag' + (p.status === 'published' ? ' live' : '') }, p.status), h('span', { class: 'sub' }, p.topic)),
+          h('h2', {}, 'Title'), title,
+          h('h2', {}, 'Grid preview'), previewGrid(p.layout),
+          h('p', { class: 'sub' }, p.layout.placements.length + ' words placed' + (unplaced.size ? ', ' + unplaced.size + ' did not fit.' : '.')),
+          h('h2', {}, 'Words and clues'),
+          h('div', {}, p.words.map((w, i) => wordRow(w, i, unplaced.has(norm(w.answer))))),
+          h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { onclick: () => { p.words.push({ answer: '', clue: '', evidence: '' }); dirty = true; render(); } }, 'Add a word')),
+          p.spare.length ? h('div', {}, h('h2', {}, 'Checked spares'), h('div', { class: 'list' }, p.spare.map((w, i) => h('div', { class: 'item' },
+            h('div', {}, h('strong', {}, w.answer), ' ', w.clue),
+            h('button', { onclick: () => { p.words.push(p.spare.splice(i, 1)[0]); dirty = true; render(); } }, 'Add'))))) : null,
+          p.sources.length ? h('p', { class: 'sub', style: 'margin-top:16px' }, 'Written from: ', p.sources.map((s, i) => [h('a', { href: s.url, rel: 'noopener' }, s.title), i < p.sources.length - 1 ? ', ' : ''])) : null,
+          h('h2', {}, 'Actions'),
+          h('div', { class: 'row' }, saveBtn, shuffleBtn, pubBtn, delBtn),
+          h('p', { class: 'sub' }, p.status === 'published' ? 'Saving changes a live puzzle straight away.' : 'Members cannot see drafts.'));
+      }
+
+      $('#gen').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = $('#genBtn'); const topic = $('#topic').value.trim();
+        btn.disabled = true; btn.textContent = 'Writing…'; say('');
+        try {
+          const draft = await api('/puzzles', 'POST', { topic });
+          $('#topic').value = '';
+          p = draft; dirty = false;
+          $('#list-view').classList.add('hidden'); $('#edit-view').classList.remove('hidden'); render();
+          const n = (draft.dropped || []).length;
+          say('Draft ready. ' + (n ? n + ' candidates were thrown out by the fact check. ' : '') + 'Read every clue before you publish.');
+        } catch (err) { say(err.message, true); }
+        finally { btn.disabled = false; btn.textContent = 'Write a draft'; }
+      });
+
+      (async () => {
+        try {
+          const me = await api('/me');
+          $('#who').textContent = 'Signed in as ' + me.email + '. AI drafts, you fix it, then you publish.';
+          await showList();
+        } catch (err) { $('#who').textContent = ''; say(err.message, true); $('#list-view').classList.add('hidden'); }
+      })();
+      window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); } });
+    </script>
+  </body>
+</html>
