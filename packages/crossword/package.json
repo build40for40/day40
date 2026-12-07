@@ -1,0 +1,17 @@
+{
+  "name": "crossword",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Lays words out on a crossword grid.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

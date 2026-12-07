@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "day40-api",
+  "account_id": "9b4d3e616e55585a0ae844f424717b43",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-04",
+  "routes": [
+    { "pattern": "build40for40.com/day40/api", "zone_name": "build40for40.com" },
+    { "pattern": "build40for40.com/day40/api/*", "zone_name": "build40for40.com" }
+  ],
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "day40",
+      "database_id": "80377052-8c04-4986-a6ea-39a886e45511",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Fill these in once Cloudflare Access protects /day40/admin and /day40/api/admin (see AGENTS.md).
+  // Until both are set every admin route answers 503, so nothing is open by accident.
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  },
+  "observability": { "enabled": true }
+}
