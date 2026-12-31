@@ -492,6 +492,7 @@ addEventListener('message', (e) => {
     host = { url: /^https?:\/\//.test(e.data.url) ? e.data.url : '', top: Number(e.data.top) || 0, height: Number(e.data.height) || 0 };
     if (state) {
       stick();
+      if (first) report();
       // The keyboard just slid up: make sure it isn't covering the square being typed in.
       if (host.height < before - 80 && document.activeElement === $('key')) reveal();
       if (first) meetMember();
@@ -502,8 +503,8 @@ addEventListener('message', (e) => {
     tokenWaiters = [];
   }
 });
+const report = () => { if (embedded) parent.postMessage({ type: 'crossword:height', height: document.body.offsetHeight }, '*'); };
 if (embedded) {
-  const report = () => parent.postMessage({ type: 'crossword:height', height: document.body.offsetHeight }, '*');
   new ResizeObserver(report).observe(document.body);
 }
 
@@ -532,5 +533,7 @@ if (embedded) {
   build();
   pick(order.find(open) || order[0]);
   new ResizeObserver(resize).observe($('board'));
+  // Observers wait for the browser to draw, which it can put off for an embed. Say how tall we are now.
+  report();
   if (embedded) { if (host) meetMember(); parent.postMessage({ type: 'crossword:hello' }, '*'); }
 })();
