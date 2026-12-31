@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layout, normalise, validate, type Word } from './layout';
+import { layout, lengths, normalise, validate, type Word } from './layout';
 
 const words = (list: string[]): Word[] => list.map((answer) => ({ answer, clue: `Clue for ${answer}` }));
 
@@ -9,11 +9,17 @@ const sg1 = words([
 ]);
 
 describe('normalise', () => {
-  it('keeps letters only, uppercase, without accents', () => {
+  it('keeps letters and digits, uppercase, without accents', () => {
     expect(normalise("Chappa'ai")).toBe('CHAPPAAI');
     expect(normalise("O'Neill")).toBe('ONEILL');
     expect(normalise('Té’alc')).toBe('TEALC');
     expect(normalise('Daniel Jackson')).toBe('DANIELJACKSON');
+    expect(normalise('SG-1')).toBe('SG1');
+  });
+  it('counts the letters in each word', () => {
+    expect(lengths('Richard Dean Anderson')).toBe('7,4,8');
+    expect(lengths("Bra'tac")).toBe('6');
+    expect(lengths('Sci-Fi')).toBe('3,2');
   });
 });
 
@@ -33,7 +39,7 @@ describe('layout', () => {
   });
 
   it('stays valid across many seeds', () => {
-    for (let seed = 1; seed <= 25; seed++) expect(validate(layout(sg1, seed))).toEqual([]);
+    for (let seed = 1; seed <= 25; seed++) expect(validate(layout(sg1, seed, 40))).toEqual([]);
   });
 
   it('numbers clues in reading order and shares a number between an across and a down', () => {

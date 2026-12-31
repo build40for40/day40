@@ -17,11 +17,12 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Fill these in once Cloudflare Access protects /day40/admin and /day40/api/admin (see AGENTS.md).
-  // Until both are set every admin route answers 503, so nothing is open by accident.
   "vars": {
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    // The shared 40 for 40 production WorkOS client. Not a secret.
+    "WORKOS_CLIENT_ID": "client_01M6E5ZDQ9XBYYE28XYN7H3XTJ",
+    // Anyone who can read mail at this domain can sign in to the admin. Others go in the admins table.
+    "ADMIN_DOMAIN": "build40for40.com",
+    "GHOST_URL": "https://www.thecompanion.app"
   },
   "observability": { "enabled": true }
 }

@@ -40,7 +40,7 @@ jobs:
       group: deploy
       cancel-in-progress: false
     env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      WORKOS_API_KEY: ${{ secrets.WORKOS_API_KEY }}
     steps:
       - uses: build40for40/actions/setup@v1
         id: setup
@@ -51,7 +51,7 @@ jobs:
           working-directory: workers/api
           d1-database: day40
           secrets: |
-            ANTHROPIC_API_KEY
+            WORKOS_API_KEY
           package-manager: ${{ steps.setup.outputs.package-manager }}
       - uses: build40for40/actions/deploy-worker@v1
         with:
