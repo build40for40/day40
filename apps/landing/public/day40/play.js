@@ -156,8 +156,8 @@ function build() {
 }
 
 function resize() {
-  const room = $('board').clientWidth - 4 - (puzzle.width - 1);
-  $('grid').style.setProperty('--size', `${Math.max(19, Math.min(42, Math.floor((room / puzzle.width) * 10) / 10))}px`);
+  const room = $('board').clientWidth - 4;
+  $('grid').style.setProperty('--size', `${Math.max(20, Math.min(43, Math.floor((room / puzzle.width) * 10) / 10))}px`);
   if (here) placeKey();
 }
 

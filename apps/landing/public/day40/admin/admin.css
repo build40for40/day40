@@ -67,8 +67,8 @@ select.published { border-color: var(--yes); color: var(--yes); }
 .bad:empty { display: none; }
 .bad { color: var(--warn); font-size: 0.92rem; font-weight: 600; }
 .panel { margin-bottom: 32px; }
-.grid { display: grid; gap: 1px; width: 100%; padding: 2px; background: var(--ink); border-radius: 4px; }
-.grid i { position: relative; display: grid; place-items: center; aspect-ratio: 1; background: #fff; font: 700 clamp(6px, var(--fs), 17px)/1 Inter, sans-serif; }
+.grid { display: grid; width: 100%; padding: 2px; background: var(--ink); border-radius: 4px; }
+.grid i { border: solid var(--ink); border-width: 0 1px 1px 0; position: relative; display: grid; place-items: center; aspect-ratio: 1; background: #fff; font: 700 clamp(6px, var(--fs), 17px)/1 Inter, sans-serif; }
 .grid .off { background: var(--ink); }
 .code { font: 13px/1.5 ui-monospace, Menlo, monospace; }
 ol.steps { margin: 0 0 14px; padding-left: 20px; }
