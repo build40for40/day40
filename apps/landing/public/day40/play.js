@@ -486,6 +486,8 @@ addEventListener('message', (e) => {
   if (!embedded || e.source !== parent || !e.data) return;
   if (e.data.type === 'crossword:host') {
     const first = !host;
+    // The page is sizing us to fit, so there's never anything to scroll in here.
+    document.documentElement.classList.add('hosted');
     const before = first ? 0 : host.height;
     host = { url: /^https?:\/\//.test(e.data.url) ? e.data.url : '', top: Number(e.data.top) || 0, height: Number(e.data.height) || 0 };
     if (state) {
