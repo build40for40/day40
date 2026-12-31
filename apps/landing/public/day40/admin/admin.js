@@ -83,13 +83,13 @@ async function showList() {
   document.title = 'Crossword admin';
   const top = el('div', { className: 'top' }, el('h1', {}, 'Crosswords'), button('New crossword', () => { $('newForm').reset(); $('newBox').showModal(); }, 'main'));
   if (!list.length) return view.replaceChildren(top, el('p', {}, 'Nothing here yet. Make your first one.'));
-  const heads = ['Name', 'Status', 'Questions', 'Created', 'Published', 'Plays', 'Finished'];
+  const heads = ['Name', 'Status', 'Questions', 'Created', 'Ready since', 'Plays', 'Finished'];
   const rows = list.map((q) => el('tr', {},
     el('td', {}, el('a', { href: `#${q.id}` }, label(q))),
-    el('td', {}, el('span', { className: `status ${q.status}` }, q.status === 'published' ? 'Published' : 'Draft')),
+    el('td', {}, el('span', { className: `status ${q.status}` }, q.status === 'published' ? 'Ready' : 'Draft')),
     el('td', { data: { l: 'Questions' } }, String(q.questions)),
     el('td', { data: { l: 'Created' } }, day(q.createdAt)),
-    el('td', { data: { l: 'Published' } }, day(q.publishedAt) || 'Not yet'),
+    el('td', { data: { l: 'Ready since' } }, q.status === 'published' ? day(q.publishedAt) : 'Not yet'),
     el('td', { data: { l: 'Plays' } }, String(q.starts)),
     el('td', { data: { l: 'Finished' } }, percent(q.finishes, q.starts))));
   view.replaceChildren(top, el('table', { className: 'list' },
@@ -112,25 +112,29 @@ const newQuestion = (q = {}) => ({ id: crypto.randomUUID(), answer: '', clue: ''
 
 async function openQuiz(id) {
   quiz = await call(`/quizzes/${id}`);
-  dirty = false;
+  dirty = false; savedAt = null; saveState = '';
   if (!quiz.questions.length) quiz.questions.push(newQuestion(), newQuestion(), newQuestion());
   drawEditor();
 }
 
-let saveNote, rowsBox, side, countNote, publishBtn;
+let saveNote, saveBtn, rowsBox, side, countNote, statusPick, pendingBox;
+let savedAt = null, saveState = '';
 function drawEditor() {
   document.title = `${label(quiz)} · Crossword admin`;
   const name = el('input', { value: quiz.name, maxLength: 80, oninput: () => { quiz.name = name.value; touch(); } });
   const number = el('input', { value: quiz.number, maxLength: 12, oninput: () => { quiz.number = number.value; touch(); } });
   saveNote = el('span', { role: 'status' });
-  const save = button('Save', () => run(saveQuiz, save));
-  publishBtn = button('Publish', () => run(publish, publishBtn), 'main');
+  saveBtn = button('Save', save);
+  statusPick = el('select', { onchange: () => changeStatus() }, el('option', { value: 'draft' }, 'Draft'), el('option', { value: 'published' }, 'Ready'));
+  const update = button('Give readers the new grid', () => run(publish, update), 'main');
+  pendingBox = el('div', { className: 'pending' }, el('p', {}, "You've changed the grid since you set this to Ready. Readers still get the old one."), update);
   rowsBox = el('div');
   side = el('div');
   countNote = el('p', { className: 'note' });
   view.replaceChildren(
     el('a', { href: '#', className: 'btn link' }, 'All crosswords'),
-    el('div', { className: 'savebar' }, saveNote, save, publishBtn),
+    el('div', { className: 'savebar' }, el('label', { className: 'pick' }, 'Status', statusPick), saveNote, saveBtn),
+    pendingBox,
     el('div', { className: 'names' }, el('label', {}, 'Name', name), el('label', {}, 'Number', number)),
     el('div', { className: 'cols' },
       el('section', {}, el('h2', {}, 'Questions'), countNote, rowsBox,
@@ -141,12 +145,37 @@ function drawEditor() {
   drawRows(); drawSide(); drawStatus();
 }
 
-function touch() { dirty = true; drawStatus(); }
+function touch() { dirty = true; saveState = ''; drawStatus(); }
 function drawStatus() {
-  const live = quiz.status === 'published';
-  saveNote.textContent = dirty ? 'Unsaved changes' : live ? (quiz.pending ? 'Published. The new grid is not live yet' : 'Published and up to date') : 'Draft, saved';
-  publishBtn.textContent = live ? 'Publish new grid' : 'Publish';
-  publishBtn.hidden = live && !quiz.pending;
+  const busy = saveState === 'saving';
+  saveNote.className = saveState === 'failed' ? 'failed' : dirty ? 'unsaved' : 'saved';
+  saveNote.textContent = busy ? 'Saving…' : saveState === 'failed' ? 'Not saved. The message at the top says why.'
+    : dirty ? 'You have unsaved changes' : savedAt ? `Saved at ${savedAt}` : 'No changes to save';
+  saveBtn.textContent = busy ? 'Saving…' : !dirty && savedAt ? 'Saved' : 'Save';
+  saveBtn.className = dirty ? 'main' : '';
+  saveBtn.disabled = busy || !dirty;
+  statusPick.value = quiz.status;
+  statusPick.className = quiz.status;
+  pendingBox.hidden = !quiz.pending;
+}
+/** Saves, saying so while it happens and afterwards. */
+async function save() {
+  if (!dirty || saveState === 'saving') return;
+  saveState = 'saving'; drawStatus();
+  const ok = await run(saveQuiz);
+  saveState = ok ? '' : 'failed';
+  if (saveBtn.isConnected) drawStatus();
+}
+/** We can't see Ghost, so this is the admin's own switch: may the embed show this crossword or not? */
+async function changeStatus() {
+  const ready = statusPick.value === 'published';
+  statusPick.disabled = true;
+  await run(async () => {
+    if (ready) await publish();
+    else if (confirm('Readers will see that this crossword is not available. Your questions and results stay here.')) await act('unpublish');
+  });
+  statusPick.disabled = false;
+  drawStatus();
 }
 
 function drawRows() {
@@ -177,6 +206,7 @@ async function saveQuiz() {
   });
   // Typed something while it was saving? Keep that, and stay unsaved.
   if (JSON.stringify(quiz.questions) !== sent) { quiz = { ...saved, questions: quiz.questions, name: quiz.name, number: quiz.number }; } else { quiz = saved; dirty = false; }
+  savedAt = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   drawRows(); drawSide(); drawStatus();
 }
 async function act(action) {
@@ -187,7 +217,7 @@ async function act(action) {
 async function publish() {
   if (dirty) await saveQuiz();
   const out = quiz.grid.unplaced.length;
-  if (out && !confirm(`${out} ${out === 1 ? "question isn't" : "questions aren't"} on the grid, so players won't see ${out === 1 ? 'it' : 'them'}. Publish anyway?`)) return;
+  if (out && !confirm(`${out} ${out === 1 ? "question isn't" : "questions aren't"} on the grid, so players won't see ${out === 1 ? 'it' : 'them'}. Carry on anyway?`)) return;
   if (quiz.status === 'published' && quiz.stats.starts && !confirm('This swaps in the new grid. Anyone part way through starts again. Go ahead?')) return;
   await act('publish');
 }
@@ -223,11 +253,12 @@ function drawSide() {
   const image = button('Download newsletter image', () => run(cover, image));
   const ghost = el('section', { className: 'panel' }, el('h2', {}, 'Put it in Ghost'),
     ...(quiz.status === 'published' ? [
+      el('p', { className: 'note' }, 'Ready means the crossword works wherever you paste this code. Ghost decides when readers see the post.'),
       el('label', {}, 'Link to the Ghost post', post),
       el('p', { className: 'note' }, 'Optional, but add it once you know it and save. Then the newsletter gets a working link, and nobody can play outside your post.'),
       el('ol', { className: 'steps' }, el('li', {}, 'Copy the code and paste it into an HTML card in your post.'), el('li', {}, 'Add the newsletter image to the email version, linked to the post.'), el('li', {}, 'Schedule the post in Ghost as usual.')),
       code, el('div', { className: 'row', style: 'margin-top:10px' }, copyBtn, image),
-    ] : [el('p', { className: 'note' }, "Publish first, then your embed code appears here. Nobody sees the crossword until your Ghost post goes out.")]));
+    ] : [el('p', { className: 'note' }, "Set the status to Ready and your embed code appears here. Nobody sees the crossword until your Ghost post goes out.")]));
 
   const byId = new Map(quiz.questions.map((q) => [q.id, q]));
   const hardest = Object.entries(stats.helped).filter(([id]) => byId.has(id)).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -240,12 +271,11 @@ function drawSide() {
     hardest.length > 0 && el('h2', {}, 'Needed the most help'),
     hardest.length > 0 && el('ol', { className: 'hard' }, ...hardest.map(([id, share]) => el('li', {}, el('span', {}, byId.get(id).answer), el('b', {}, `${Math.round(share * 100)}%`)))));
 
-  const unpublish = button('Take it offline', () => { if (confirm('Players will see that this crossword is not live. Your questions and results stay here.')) run(() => act('unpublish'), unpublish); }, 'link');
   const remove = button('Delete', () => {
     if (!confirm(`Delete ${label(quiz)}, with all its results and saved games? This can't be undone.`)) return;
     run(async () => { await call(`/quizzes/${quiz.id}`, 'DELETE'); dirty = false; location.hash = ''; }, remove);
   }, 'link danger');
-  side.replaceChildren(gridPanel, ghost, ...(results ? [results] : []), el('div', { className: 'row' }, quiz.status === 'published' && unpublish, remove));
+  side.replaceChildren(gridPanel, ghost, ...(results ? [results] : []), el('div', { className: 'row' }, remove));
 }
 
 /** A blank grid with the name on it, for the newsletter and the post's feature image. */
@@ -303,7 +333,7 @@ $('pasteForm').onsubmit = (e) => {
 /* ---------- Getting around ---------- */
 
 addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
-addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's' && quiz) { e.preventDefault(); run(saveQuiz); } });
+addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's' && quiz) { e.preventDefault(); save(); } });
 let current = location.hash;
 async function route() {
   await run(async () => {

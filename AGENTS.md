@@ -21,7 +21,7 @@ A pnpm workspace.
 ## How it works
 
 1. The admin names a crossword, writes questions and answers (or pastes them from a spreadsheet) and saves. The grid builds itself. Answers that don't fit are flagged, never dropped silently.
-2. Publishing freezes a copy of the grid (`live`) with a version number. Clue and hint edits reach that copy on save. Changed answers don't until the admin publishes the new grid, which bumps the version, so saved games never point at the wrong squares.
+2. The admin's status switch is Draft or Ready (`published` in the database). It only says whether the embed may show the crossword: Ghost never tells us when a post goes out. Setting it to Ready freezes a copy of the grid (`live`) with a version number. Clue and hint edits reach that copy on save. Changed answers don't until the admin gives readers the new grid, which bumps the version, so saved games never point at the wrong squares.
 3. The admin copies the embed code into an HTML card in a Ghost post. **Ghost does the scheduling and the paywall.** We do neither, and there is deliberately no public list of puzzles.
 4. Once the Ghost post's link is saved on a puzzle, the bare `build40for40.com/day40/?p=<id>` page only points people to that post.
 
