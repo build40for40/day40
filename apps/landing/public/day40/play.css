@@ -46,8 +46,9 @@ h1 { margin: 2px 0 8px; font: 700 clamp(1.9rem, 8vw, 2.7rem)/1.08 "Source Serif 
 #clueHint { display: block; margin-top: 4px; color: var(--soft); }
 
 .board { position: relative; overflow-x: auto; }
-.grid { position: relative; display: grid; gap: 1px; width: max-content; margin: 0 auto; padding: 2px; background: var(--block); border-radius: 4px; }
-.sq { position: relative; display: grid; place-items: center; width: var(--size); height: var(--size); padding-top: calc(var(--size) * 0.12); font-weight: 700; font-size: calc(var(--size) * 0.6); line-height: 1; user-select: none; -webkit-user-select: none; }
+.grid { position: relative; display: grid; width: max-content; margin: 0 auto; padding: 2px; background: var(--block); border-radius: 4px; }
+/* Borders, not gaps: squares are rarely a whole number of pixels, and browsers round thin gaps away to nothing. */
+.sq { position: relative; border: solid var(--block); border-width: 0 1px 1px 0; display: grid; place-items: center; width: var(--size); height: var(--size); padding-top: calc(var(--size) * 0.12); font-weight: 700; font-size: calc(var(--size) * 0.6); line-height: 1; user-select: none; -webkit-user-select: none; }
 .sq { scroll-margin: 90px 0 24px; }
 .sq.on { background: var(--cell); cursor: pointer; }
 .sq.on.word { background: var(--word); }
