@@ -1,2 +1,4 @@
+# Skips the admin sign in locally.
 DEV_ADMIN=1
-ANTHROPIC_API_KEY=
+# Only needed to test real sign in codes.
+WORKOS_API_KEY=

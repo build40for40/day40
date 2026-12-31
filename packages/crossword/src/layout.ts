@@ -22,13 +22,22 @@ export interface Layout {
   unplaced: Word[];
 }
 
-/** Uppercase letters only, so "Chappa'ai" becomes CHAPPAAI and "O'Neill" becomes ONEILL. */
+/** Letters and digits only, uppercase, so "Chappa'ai" becomes CHAPPAAI and "SG-1" becomes SG1. */
 export function normalise(answer: string): string {
   return answer
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
-    .replace(/[^A-Z]/g, '');
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+/** The letter count shown after a clue: "Richard Dean Anderson" gives "7,4,8". */
+export function lengths(answer: string): string {
+  return answer
+    .split(/[\s\-\u2010-\u2015/]+/)
+    .map((part) => normalise(part).length)
+    .filter((n) => n > 0)
+    .join(',');
 }
 
 function rng(seed: number): () => number {
@@ -41,6 +50,13 @@ function rng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Smaller is better. Aims for a portrait grid, because squares have to shrink to fit a phone's width. */
+function bulk(height: number, width: number): number {
+  const side = Math.max(height * TALL, width);
+  return (side * side) / TALL + height * width;
+}
+const TALL = 0.7;
 
 const key = (r: number, c: number) => `${r},${c}`;
 
@@ -120,8 +136,7 @@ class Grid {
     const lastC = col + (dir === 'across' ? answer.length - 1 : 0);
     const h = Math.max(this.maxR, lastR) - Math.min(this.minR, row) + 1;
     const w = Math.max(this.maxC, lastC) - Math.min(this.minC, col) + 1;
-    // A square grid is easier to play on a phone than a long thin one.
-    return Math.max(h, w) * Math.max(h, w) + h * w;
+    return bulk(h, w);
   }
 
   candidates(answer: string): Candidate[] {
@@ -181,15 +196,18 @@ function attempt(words: Word[], random: () => number): Attempt {
   }
   const h = grid.maxR - grid.minR + 1;
   const w = grid.maxC - grid.minC + 1;
-  return { raws, skipped, area: Math.max(h, w) * Math.max(h, w) + h * w };
+  return { raws, skipped, area: bulk(h, w) };
 }
+
+/** Fewer tries for big puzzles, which take much longer per try. */
+const triesFor = (words: number) => Math.max(12, Math.min(200, Math.round(4000 / Math.max(words, 1))));
 
 /**
  * Lays the words out on a grid. The same words and seed always give the same grid, so a "reshuffle"
  * is just a new seed. It tries many orders and keeps the one that places the most words in the
- * smallest, squarest grid. Words that share no letters with the rest are returned as `unplaced`.
+ * smallest portrait grid. Words that share no letters with the rest are returned as `unplaced`.
  */
-export function layout(input: Word[], seed = 1, attempts = 80): Layout {
+export function layout(input: Word[], seed = 1, attempts = triesFor(input.length)): Layout {
   const seen = new Set<string>();
   const words: Word[] = [];
   for (const w of input) {
@@ -228,6 +246,20 @@ export function layout(input: Word[], seed = 1, attempts = 80): Layout {
     }
   }
   if (!best) return { width: 0, height: 0, placements: [], unplaced: words };
+
+  // Phones scroll down happily but not sideways, so a wide grid is turned on its side.
+  const across = Math.max(...best.raws.map((r) => r.col + (r.dir === 'across' ? r.word.answer.length : 1)));
+  const down = Math.max(...best.raws.map((r) => r.row + (r.dir === 'down' ? r.word.answer.length : 1)));
+  const left = Math.min(...best.raws.map((r) => r.col));
+  const top = Math.min(...best.raws.map((r) => r.row));
+  if (best.raws.length > 1 && across - left > down - top) {
+    best.raws = best.raws.map((r) => ({
+      ...r,
+      row: r.col,
+      col: r.row,
+      dir: r.dir === 'across' ? 'down' : 'across',
+    }));
+  }
 
   const minR = Math.min(...best.raws.map((r) => r.row));
   const minC = Math.min(...best.raws.map((r) => r.col));

@@ -1,0 +1,92 @@
+:root {
+  color-scheme: light;
+  --paper: #fff; --ink: #101010; --soft: #63636b; --line: #dcdce0; --wash: #f4f4f6;
+  --red: #d70f19; --word: #fde3e4; --here: #ffc53d; --here-ink: #101010; --block: #101010; --cell: #fff;
+  --yes: #1f9d55; --helped: #f5b700; --wrong: #d70f19;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --paper: #121214; --ink: #f3f3f5; --soft: #a3a3ad; --line: #36363d; --wash: #1e1e22;
+  --red: #ff5a61; --word: #6b2c30; --block: #000; --cell: #3a3a42; --yes: #35c274; --wrong: #ff7b80;
+} }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #121214; --ink: #f3f3f5; --soft: #a3a3ad; --line: #36363d; --wash: #1e1e22;
+  --red: #ff5a61; --word: #6b2c30; --block: #000; --cell: #3a3a42; --yes: #35c274; --wrong: #ff7b80;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; padding: 20px 16px 40px; background: var(--paper); color: var(--ink); font: 16px/1.45 Inter, system-ui, sans-serif; }
+.embed body { padding: 4px 0 8px; background: transparent; }
+main { max-width: 40rem; margin: 0 auto; }
+button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: inherit; font-family: inherit; font-size: 1rem; font-weight: 600; line-height: 1.2; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:hover { border-color: var(--ink); }
+button.main { border-color: var(--red); background: var(--red); color: var(--paper); }
+button.link { border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--here); outline-offset: 2px; }
+.brand { margin: 0; color: var(--red); font-weight: 700; }
+h1 { margin: 2px 0 8px; font: 700 clamp(1.9rem, 8vw, 2.7rem)/1.08 "Source Serif Pro", Georgia, serif; text-wrap: balance; overflow-wrap: anywhere; }
+.meta { display: flex; align-items: center; justify-content: space-between; color: var(--soft); font-variant-numeric: tabular-nums; }
+.clock { display: inline-flex; align-items: center; gap: 8px; margin-right: -10px; padding: 0 10px; border: 0; background: none; color: var(--ink); font-size: 1.1rem; }
+.clock svg { width: 14px; fill: currentColor; }
+.banner { margin: 0 0 14px; padding: 8px 12px; border-radius: 6px; background: var(--here); color: var(--here-ink); font-weight: 600; }
+
+.cluebar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; margin: 6px 0 12px; border-radius: 6px; background: var(--word); }
+.embed .cluebar { position: relative; }
+.cluebar button { border: 0; background: none; }
+#prev, #next { flex: none; width: 44px; padding: 0 13px; }
+#clue { flex: 1; min-width: 0; min-height: 64px; padding: 10px 0; text-align: left; font-weight: 400; line-height: 1.35; }
+#clueNo { margin-right: 6px; }
+#said { width: 100%; margin: 0; padding: 10px 14px; border-radius: 0 0 6px 6px; background: var(--ink); color: var(--paper); font-weight: 600; text-align: center; }
+#said:empty { display: none; }
+#clueHint { display: block; margin-top: 4px; color: var(--soft); }
+
+.board { position: relative; overflow-x: auto; }
+.grid { position: relative; display: grid; gap: 1px; width: max-content; margin: 0 auto; padding: 2px; background: var(--block); border-radius: 4px; }
+.sq { position: relative; display: grid; place-items: center; width: var(--size); height: var(--size); padding-top: calc(var(--size) * 0.12); font-weight: 700; font-size: calc(var(--size) * 0.6); line-height: 1; user-select: none; -webkit-user-select: none; }
+.sq { scroll-margin: 90px 0 24px; }
+.sq.on { background: var(--cell); cursor: pointer; }
+.sq.on.word { background: var(--word); }
+.sq.on.here { background: var(--here); color: var(--here-ink); }
+.sq.wrong { color: var(--wrong); text-decoration: line-through; }
+.sq.here.wrong { color: #a30009; }
+.sq small { position: absolute; top: 1px; left: 2px; font-size: max(7px, calc(var(--size) * 0.27)); font-weight: 600; line-height: 1; }
+/* One real text box follows the current square. 16px text stops iPhones zooming in on every tap. */
+#key { position: absolute; z-index: 1; width: var(--size); height: var(--size); padding: 0; border: 0; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; opacity: 0.01; outline: 0; pointer-events: none; }
+.cover { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; border: 0; background: var(--wash); }
+.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.tools button { padding: 0 6px; }
+.said { min-height: 1.45em; margin: 10px 0; font-weight: 600; text-align: center; }
+
+.lists { display: grid; gap: 8px 28px; }
+@media (min-width: 560px) { .lists { grid-template-columns: 1fr 1fr; } }
+.lists h2, dialog h2 { margin: 8px 0; font-size: 1.15rem; }
+ol { margin: 0; padding: 0; list-style: none; }
+li button { display: flex; gap: 10px; width: 100%; padding: 8px; border: 0; text-align: left; font-weight: 400; line-height: 1.4; background: none; }
+li b { flex: none; min-width: 1.5em; }
+li .on { background: var(--word); }
+li .full { color: var(--soft); }
+.size { white-space: nowrap; color: var(--soft); }
+
+.result { margin: 14px 0 20px; padding: 20px; border-radius: 8px; background: var(--wash); text-align: center; }
+.result h2 { margin: 0; font: 700 2rem/1.1 "Source Serif Pro", Georgia, serif; outline: 0; }
+.result p { margin: 6px 0 14px; }
+.squares { display: grid; justify-content: center; gap: 5px; margin: 0 auto 18px; }
+.squares i { width: 26px; height: 26px; border-radius: 4px; background: var(--yes); }
+.squares i.helped { background: var(--helped); }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.rate { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.rate span { width: 100%; }
+.rate button { padding: 0 12px; }
+.rate .picked { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.join { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+footer { margin-top: 24px; color: var(--soft); font-size: 0.875rem; }
+footer p { margin: 4px 0; }
+.empty { max-width: 28rem; margin: 48px auto; text-align: center; }
+.empty a { color: var(--red); font-weight: 700; }
+dialog { width: min(22rem, calc(100% - 24px)); padding: 20px; border: 0; border-radius: 10px; background: var(--paper); color: var(--ink); }
+.embed dialog { margin: 0 auto; top: var(--top, 20px); }
+dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+dialog button { display: block; width: 100%; margin-top: 8px; }
+dialog p { margin: 0 0 12px; }
