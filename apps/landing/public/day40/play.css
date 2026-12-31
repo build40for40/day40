@@ -18,6 +18,9 @@
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; padding: 20px 16px 40px; background: var(--paper); color: var(--ink); font: 16px/1.45 Inter, system-ui, sans-serif; }
+/* A scrollbar in here would narrow the grid, which changes the height, which removes the scrollbar, forever. */
+.embed { scrollbar-gutter: stable; }
+.hosted { overflow: hidden; scrollbar-gutter: auto; }
 .embed body { padding: 4px 0 8px; background: transparent; }
 main { max-width: 40rem; margin: 0 auto; }
 button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: inherit; font-family: inherit; font-size: 1rem; font-weight: 600; line-height: 1.2; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
